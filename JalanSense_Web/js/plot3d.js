@@ -22,11 +22,25 @@ window.Plot3D = (() => {
   }
 
   function resize() {
-    if (!canvas) return;
-    const r = canvas.getBoundingClientRect();
+    if (!canvas || !ctx) return;
+
+    // Ambil ukuran tampilan canvas, bukan ukuran internal pixel canvas.
+    const rect = canvas.getBoundingClientRect();
+
+    // Saat halaman tersembunyi, tunggu sampai halaman ditampilkan.
+    if (rect.width <= 0 || rect.height <= 0) return;
+
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.max(1, Math.round(r.width * dpr));
-    canvas.height = Math.max(1, Math.round(r.height * dpr));
+    const pixelWidth = Math.round(rect.width * dpr);
+    const pixelHeight = Math.round(rect.height * dpr);
+
+    // Ubah resolusi internal hanya jika ukurannya memang berubah.
+    if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+      canvas.width = pixelWidth;
+      canvas.height = pixelHeight;
+    }
+
+    // Semua koordinat gambar tetap menggunakan satuan CSS pixel.
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     draw();
   }
@@ -234,9 +248,14 @@ window.Plot3D = (() => {
   }
 
   function draw() {
-    if (!canvas) return;
+    if (!canvas || !ctx) return;
+
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
+
+    // Jangan menggambar dengan ukuran nol ketika halaman masih tersembunyi.
+    if (w <= 0 || h <= 0) return;
+
     ctx.clearRect(0, 0, w, h);
 
     const sky = ctx.createLinearGradient(0, 0, 0, h * 0.23);
@@ -398,5 +417,11 @@ window.Plot3D = (() => {
   }
 
   document.addEventListener("DOMContentLoaded", init);
-  return { setData };
+
+  // setData untuk memasukkan analisis, resize untuk menggambar ulang
+  // setelah halaman/canvas ditampilkan atau ukuran area berubah.
+  return {
+    setData,
+    resize
+  };
 })();

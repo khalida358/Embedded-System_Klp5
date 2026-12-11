@@ -241,11 +241,27 @@
       openBtn.className = 'button primary';
       openBtn.textContent = 'Buka Peta';
       openBtn.onclick = () => {
+        // Isi kembali identitas dan panjang ruas dari arsip.
         $('roadNameInput').value = item.roadName;
         $('roadDistInput').value = item.totalMeters;
-        renderDashboard(item.parsed, item.raw, false, true);
+
+        // Tampilkan Dashboard sebelum canvas digambar.
         switchPage('dashboard');
-        showNotice(`Menampilkan arsip ruas "${item.roadName}".`, 'success');
+
+        // Tunggu layout browser selesai diperbarui.
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            renderDashboard(item.parsed, item.raw, false, true);
+
+            // Paksa canvas mengikuti ukuran area Dashboard yang terlihat.
+            Plot3D.resize();
+
+            showNotice(
+              `Menampilkan arsip ruas "${item.roadName}".`,
+              'success'
+            );
+          });
+        });
       };
       actBox.appendChild(openBtn);
 
