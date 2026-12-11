@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f151b">
+<title>JalanSense — Sistem Inspeksi & Pemetaan Kondisi Jalan</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#dashboard" data-nav="dashboard">
+    <span class="brand-mark">JS</span>
+    <span><b>JALANSENSE</b><small>ROAD SURFACE INSPECTION SYSTEM</small></span>
+  </a>
+
+  <nav class="main-nav" aria-label="Navigasi Utama">
+    <button class="tab-btn active" data-nav="dashboard">Inspeksi Jalan</button>
+    <button class="tab-btn" data-nav="history">Arsip Ruas Jalan <span id="histCountBadge" class="nav-badge">0</span></button>
+  </nav>
+
+  <div class="top-meta">
+    <span class="connection-indicator" id="connDot"></span>
+    <span id="sessionState">Siap Menerima Data</span>
+    <span class="divider"></span>
+    <time id="clock">--:--:--</time>
+  </div>
+</header>
+
+<main class="app">
+  <div id="page-dashboard" class="page active">
+    <section class="intro">
+      <div>
+        <p class="eyebrow">01 / INSPEKSI &amp; ANALISIS RUAS JALAN</p>
+        <h1>Pemetaan Kerusakan Permukaan Jalan</h1>
+        <p class="lead">Hubungkan modul akuisisi data melalui port USB atau unggah berkas rekaman dari kartu MicroSD untuk menghasilkan laporan profil kerusakan aspal per segmen.</p>
+      </div>
+      <div class="route-pill-box">
+        <label>Nama Ruas Jalan
+          <input id="roadNameInput" type="text" value="" placeholder="Nama ruas jalan">
+        </label>
+        <label>Panjang Ruas (m)
+          <input id="roadDistInput" type="number" value="" min="10" step="10" placeholder="0">
+        </label>
+        <button id="applyMetaBtn" class="button secondary">Perbarui</button>
+      </div>
+    </section>
+
+    <section class="panel source-panel">
+      <div class="panel-head">
+        <div>
+          <span class="overline">AKUISISI DATA LAPANGAN</span>
+          <h2>Koneksi Perangkat USB atau Berkas MicroSD</h2>
+        </div>
+        <span class="muted">Format didukung: .BIN lama (13 byte), .BIN baru (9 byte), &amp; .CSV</span>
+      </div>
+
+      <div class="source-options">
+        <div class="source-option">
+          <div class="source-top">
+            <div class="source-symbol">USB</div>
+            <div>
+              <h3>Modul Akuisisi JalanSense</h3>
+              <p id="usbDeviceInfo">Status: Terputus · Port Serial USB</p>
+            </div>
+          </div>
+          <div class="source-controls">
+            <label class="select-label">Baud rate
+              <select id="baudRate">
+                <option value="9600" selected>9600 bps</option>
+              </select>
+            </label>
+            <button id="usbConnectBtn" class="button primary">Hubungkan Perangkat</button>
+            <button id="startRecordBtn" class="button primary" disabled>Mulai Rekaman</button>
+            <button id="stopRecordBtn" class="button danger-btn" disabled>Hentikan Rekaman</button>
+            <button id="usbDisconnectBtn" class="button secondary" disabled>Putuskan</button>
+          </div>
+        </div>
+
+        <div class="source-option file-option" id="drop">
+          <div class="source-top">
+            <div class="source-symbol file-symbol">SD</div>
+            <div>
+              <h3>Impor Berkas MicroSD</h3>
+              <p>Buka berkas rekaman langsung dari penyimpanan lokal</p>
+            </div>
+          </div>
+          <div class="source-controls">
+            <label class="button secondary file-button">Pilih Berkas (.BIN / .CSV)
+              <input id="fileInput" type="file" accept=".bin,.csv,.txt">
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div id="usbFiles" class="usb-files" hidden>
+        <div class="file-list-head">
+          <b>Berkas Rekaman Tersedia di MicroSD</b>
+          <button id="refreshFiles" class="text-button">Segarkan Daftar</button>
+        </div>
+        <div id="fileList" class="file-list"></div>
+      </div>
+
+      <div id="notice" class="notice" role="status">Hubungkan perangkat melalui USB atau pilih berkas rekaman dari MicroSD untuk memulai inspeksi.</div>
+    </section>
+
+    <section class="metrics">
+      <article class="metric">
+        <span>RUAS JALAN &amp; PANJANG</span>
+        <strong id="mRoadName">—</strong>
+        <small id="mRoadDist">Menunggu data inspeksi</small>
+      </article>
+      <article class="metric ok">
+        <span>KONDISI BAIK / NORMAL</span>
+        <strong id="mNormal">0%</strong>
+        <small id="mNormalSub">0 m · Percepatan &lt; 2,0 m/s²</small>
+      </article>
+      <article class="metric warn">
+        <span>RUSAK SEDANG</span>
+        <strong id="mLight">0%</strong>
+        <small id="mLightSub">0 m · Percepatan 2,0 – 3,9 m/s²</small>
+      </article>
+      <article class="metric bad">
+        <span>RUSAK BERAT</span>
+        <strong id="mHeavy">0%</strong>
+        <small id="mHeavySub">0 m · Percepatan ≥ 4,0 m/s²</small>
+      </article>
+    </section>
+
+    <section class="panel road-panel">
+      <div class="panel-head">
+        <div>
+          <span class="overline">02 / VISUALISASI PROFIL PERMUKAAN JALAN</span>
+          <h2 id="roadVisualTitle">Peta Kondisi Permukaan Jalan</h2>
+        </div>
+        <div class="visual-actions">
+          <button id="saveHistoryBtn" class="button primary" disabled>Simpan ke Arsip</button>
+        </div>
+      </div>
+
+      <div class="road-wrap">
+        <canvas id="c3d" aria-label="Visualisasi permukaan jalan dan titik kerusakan"></canvas>
+        <div class="road-caption">
+          <span>PROYEKSI KORIDOR JALAN</span>
+          <b id="mapSummary">Menunggu Data Rekaman</b>
+          <small id="mapSub">Distribusi kerusakan per segmen ditampilkan sesuai koordinat jarak.</small>
+        </div>
+      </div>
+
+      <div class="legend">
+        <span><i class="normal"></i>Permukaan Normal</span>
+        <span><i class="moderate"></i>Rusak Sedang (Retak / Gelombang)</span>
+        <span><i class="severe"></i>Rusak Berat (Lubang Struktural)</span>
+        <p>Skala visual dikalibrasi terhadap lebar koridor lajur jalan.</p>
+      </div>
+    </section>
+
+    <section class="bottom-split">
+      <section class="panel table-panel">
+        <div class="panel-head">
+          <div>
+            <span class="overline">03 / DATA SEGMEN JALAN</span>
+            <h2>Rincian Evaluasi Per Segmen</h2>
+          </div>
+          <div class="actions">
+            <button id="dlWin" class="button secondary" disabled>Unduh Laporan CSV</button>
+            <button id="dlSample" class="button secondary" disabled>Unduh Log Mentah CSV</button>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Segmen</th>
+                <th>Interval Jarak</th>
+                <th>Panjang</th>
+                <th>Perubahan Sumbu Puncak</th>
+                <th>Klasifikasi</th>
+              </tr>
+            </thead>
+            <tbody id="tbody">
+              <tr><td colspan="5" class="empty-cell">Belum ada data inspeksi yang dimuat.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel method-panel">
+        <div class="panel-head">
+          <div>
+            <span class="overline">04 / STANDAR PARAMETER EVALUASI</span>
+            <h2>Klasifikasi Tingkat Kerusakan</h2>
+          </div>
+        </div>
+        <div class="method-steps">
+          <div class="m-step">
+            <b>1. Pengukuran Simpangan Vertikal</b>
+            <p>Klasifikasi menggunakan perubahan percepatan sumbu AY sesuai rumus firmware: |AY − 9,81|. Untuk rekaman lama, nilai AY dihitung ulang dari data tiga sumbu yang tersimpan.</p>
+          </div>
+          <div class="m-step">
+            <b>2. Segmentasi Koridor Jarak</b>
+            <p>Panjang ruas jalan dibagi secara proporsional dari titik awal (STA 0+000) hingga titik akhir pengamatan.</p>
+          </div>
+          <div class="m-step">
+            <b>3. Ambang Batas Kondisi Permukaan</b>
+            <ul>
+              <li><span class="tag-ok">Normal</span> : Perubahan percepatan &lt; 2,0 m/s² (permukaan rata).</li>
+              <li><span class="tag-warn">Rusak Sedang</span> : Perubahan percepatan 2,0 – 3,9 m/s² (retak permukaan / lubang dangkal).</li>
+              <li><span class="tag-bad">Rusak Berat</span> : Perubahan percepatan ≥ 4,0 m/s² (lubang dalam / kerusakan struktural).</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </section>
+  </div>
+
+  <div id="page-history" class="page">
+    <section class="intro">
+      <div>
+        <p class="eyebrow">BASIS DATA INSPEKSI</p>
+        <h1>Arsip Hasil Survei Ruas Jalan</h1>
+        <p class="lead">Rekam jejak seluruh inspeksi ruas jalan yang telah disimpan. Pilih salah satu arsip untuk membuka kembali peta kondisi atau mengunduh berkas biner aslinya.</p>
+      </div>
+      <div class="history-top-btns">
+        <button id="backToDashBtn" class="button secondary">← Kembali ke Inspeksi</button>
+        <button id="clearHistory" class="button danger-btn">Kosongkan Arsip</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <span class="overline">DAFTAR REKAMAN TERSIMPAN</span>
+          <h2>Riwayat Inspeksi Ruas Jalan</h2>
+        </div>
+        <span class="muted">Penyimpanan Lokal Terenkapsulasi</span>
+      </div>
+      <div id="historyList" class="history-list">
+        <p class="empty-state">Belum ada arsip inspeksi yang tersimpan.</p>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <span>JalanSense Enterprise · Sistem Pemetaan &amp; Inspeksi Kondisi Permukaan Jalan</span>
+  <span>Versi 6.2 · BIN MicroSD lama 13-byte dan baru 9-byte</span>
+</footer>
+
+<script src="js/usb.js"></script>
+<script src="js/parser.js"></script>
+<script src="js/dsp.js"></script>
+<script src="js/plot3d.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

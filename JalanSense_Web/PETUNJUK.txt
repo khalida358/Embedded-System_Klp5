@@ -1,0 +1,77 @@
+JALANSENSE WEB - PAKET PERBAIKAN
+================================
+
+ISI PERBAIKAN
+- Parser BIN disesuaikan dengan struct DataBiner Arduino berukuran TEPAT 9 byte:
+  uint32_t waktu (ms), int16_t percepatan_sumbu x100,
+  uint16_t perubahan_sumbu x100, uint8_t status.
+- Parser mendukung BIN lama 13 byte dan BIN baru 9 byte.
+- Transfer langsung dari MicroSD melalui Arduino menerima kedua format tersebut;
+  validasi struktur dilakukan setelah seluruh byte diterima.
+- Protokol LIST disesuaikan dengan firmware: BEGIN_LIST, nama file per baris,
+  END_LIST. Firmware tidak mengirim ukuran file pada daftar.
+- Protokol GET disesuaikan dengan SIZE:<jumlah byte> diikuti data biner mentah.
+- Perintah START dan STOP tersedia di halaman web.
+- STOP menunggu STOP_OK dan SAVE_STATUS:SUCCESS sebelum menyatakan berhasil.
+- Serial monitor dan web tidak boleh membuka COM yang sama secara bersamaan.
+- Histori disimpan di IndexedDB browser yang digunakan.
+
+PENTING: KETIDAKCOCOKAN PADA KODE ARDUINO YANG DIKIRIM
+====================================================
+Kode Arduino yang dikirim bersama permintaan ini MASIH membaca AY:
+- variabel nilaiAy, rawAY, perubahanAY
+- register AY 0x3D
+- struct berisi field ay dan perubahanAY
+
+Jadi paket web ini menampilkan data sebagai "percepatan sumbu" secara netral
+agar tidak mengklaim data AX padahal firmware yang dikirim masih menghasilkan AY.
+Jika target final memang hanya percepatan X (AX), firmware Arduino wajib diubah
+ke register AX 0x3B/0x3C dan field data BIN harus merekam AX. Layout record tetap
+9 byte sehingga parser web ini dapat dipakai selama urutan field tetap:
+waktu(4), AX*100(2), perubahanAX*100(2), status(1).
+Jangan gunakan paket ini untuk menyebut hasil sebagai AX sebelum firmware benar-
+benar diganti dan diuji dengan sensor.
+
+CARA MENJALANKAN
+================
+1. Ekstrak folder JalanSense_Web.
+2. Buka folder menggunakan VS Code.
+3. Jalankan melalui server lokal, misalnya ekstensi Live Server.
+   Jangan membuka index.html dengan file:// karena Web Serial memerlukan
+   secure context (localhost atau HTTPS).
+4. Gunakan Google Chrome atau Microsoft Edge versi terbaru.
+5. Tutup Arduino Serial Monitor/Serial Plotter.
+6. Hubungkan Arduino melalui USB, lalu klik Hubungkan Perangkat.
+7. Pilih port COM Arduino dan tunggu status terhubung.
+8. Klik Mulai Rekaman. Untuk menghentikan, klik Hentikan Rekaman.
+9. Setelah STOP_OK dan SAVE_STATUS:SUCCESS, klik Segarkan Daftar.
+10. Pilih file JALANxx.BIN untuk mengunduh dan menganalisis data.
+
+CATATAN OPERASIONAL
+===================
+- Baud rate harus 9600 sesuai firmware.
+- Jangan membuka port COM dari dua aplikasi sekaligus.
+- File BIN lama 13-byte dan BIN baru 9-byte didukung, baik dari unggahan laptop
+  maupun dibaca langsung dari MicroSD melalui koneksi USB.
+- File kosong atau rusak akan ditolak, bukan ditampilkan sebagai 0 sampel.
+- Persentase dan pembagian jarak merupakan estimasi distribusi segmen berdasarkan
+  jumlah sampel dan panjang ruas yang dimasukkan, bukan koordinat GPS.
+- Ambang status berasal dari firmware: <2 NORMAL, 2 sampai <4 SEDANG, >=4 BERAT.
+- Browser menyimpan arsip lokal pada profil browser/perangkat yang sama.
+
+PEMERIKSAAN SEBELUM PENGUJIAN LAPANGAN
+=====================================
+1. Pastikan pembacaan raw axis berubah saat sensor digerakkan.
+2. Pastikan status sensor dan MicroSD berhasil pada Serial Monitor sebelum web.
+3. Rekam sebentar, STOP, pastikan ukuran file = jumlah sampel x 9 byte.
+4. Unduh file melalui web dan pastikan jumlah sampel terbaca.
+5. Ulangi dengan rekaman lebih panjang sebelum uji lapangan.
+
+
+PEMBARUAN PEMULIHAN FORMAT LAMA
+- Website mendukung BIN lama 13 byte dan BIN baru 9 byte, termasuk file yang
+  belum pernah disalin ke laptop dan masih berada di MicroSD.
+- Untuk BIN lama, website mengambil AY dari record 13 byte dan menghitung ulang perubahan AY = abs(AY - 9.81).
+- Status lama tidak dipakai untuk klasifikasi baru; status dihitung ulang dengan ambang <2 Normal, 2-<4 Rusak Sedang, >=4 Rusak Berat.
+- File BIN asli tidak diubah. Firmware Arduino tidak perlu diubah.
+- Rumus mengikuti firmware saat ini tanpa baseline tambahan.
